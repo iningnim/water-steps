@@ -96,9 +96,75 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--mint); outline-
 .flow-stat > strong { font-size: clamp(2rem,5vw,3rem); letter-spacing: -.065em; }
 #target { color: var(--mint); }
 #actual { color: var(--coral); }
-.secondary-stat { display: flex; align-items: baseline; gap: .3rem; }
-.secondary-stat:nth-child(3) { margin-left: auto; }
+.secondary-stat { display: flex; align-items: baseline; gap: .3rem; margin-left: auto; }
 .secondary-stat strong { font-size: 1rem; }
+.score-gauge {
+  --meter-color: #bfb0cf;
+  display: grid;
+  gap: .28rem;
+  margin: .48rem .9rem .56rem;
+}
+.score-gauge[data-zone="build"] { --meter-color: #f59aae; }
+.score-gauge[data-zone="steady"] { --meter-color: #93ead3; }
+.score-gauge[data-zone="target"] { --meter-color: #9ad7ff; }
+.score-gauge[data-zone="high"] { --meter-color: #ffe37f; }
+.score-gauge-labels {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: .6rem;
+  color: var(--muted);
+  font-size: .75rem;
+  font-variant-numeric: tabular-nums;
+}
+.score-gauge-labels strong {
+  margin-inline: .22rem;
+  font-family: var(--digits);
+  font-size: 1.03rem;
+  color: var(--meter-color);
+}
+.score-gauge-labels #score { color: var(--start); font-size: 1.12rem; }
+.score-meter {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  height: .86rem;
+  border: 1px solid #e0c9f463;
+  border-radius: .28rem;
+  background: #100b17;
+}
+.score-meter::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent calc(100% - 2px), #110e1ead 0) left / 5% 100% repeat-x;
+}
+.score-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--score-fill, 0%);
+  overflow: hidden;
+  background: linear-gradient(90deg, #805ab6, var(--meter-color) 76%);
+  box-shadow: 0 0 .65rem var(--meter-color);
+  transition: width .17s cubic-bezier(.22,.72,.29,1);
+}
+.score-sweep {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: linear-gradient(108deg, transparent 27%, #fff9 50%, transparent 68%);
+}
+.score-target {
+  position: absolute;
+  inset: 0 auto 0 80%;
+  z-index: 1;
+  width: 2px;
+  background: #fff1b7;
+  box-shadow: 0 0 .28rem #fff0b370;
+}
+.score-gauge[data-motion="false"] .score-fill { transition: none; }
+@media (prefers-reduced-motion: reduce) { .score-fill { transition: none; } }
 .chart-frame {
   position: relative;
   margin-top: .48rem;
@@ -360,6 +426,7 @@ footer { display: flex; gap: 1rem; flex-wrap: wrap; margin-top: 1.1rem; padding-
   .stats { gap: .75rem; padding: .66rem .65rem .15rem; }
   .stats .secondary-stat { display: none; }
   .stats span, .stats small { font-size: .7rem; }
+  .score-gauge { margin-inline: .65rem; }
   .judgment { min-height: 2.7rem; padding: .35rem .65rem; }
   #feedback, #combo-boost { font-size: .62rem; }
   #chart { height: clamp(263px, calc(39dvh + 2.7rem), 408px); }
@@ -390,7 +457,13 @@ footer { display: flex; gap: 1rem; flex-wrap: wrap; margin-top: 1.1rem; padding-
 <div class="flow-stat"><span id="actual-label">当前流速</span><strong id="actual">0.0</strong></div>
 <div class="flow-stat"><span>目标流速</span><strong id="target">0.0</strong><small>g/s</small></div>
 <div class="secondary-stat"><span>即时准确度</span><strong id="instant">—</strong></div>
-<div class="secondary-stat"><span>整曲累计</span><strong id="score">—</strong></div>
+</div>
+<div id="score-gauge" class="score-gauge">
+<div class="score-gauge-labels"><span>当前表现<strong id="score-rate">—</strong></span><span><strong id="score">0</strong>分</span></div>
+<div id="score-meter" class="score-meter" role="meter" aria-label="当前表现" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="尚未判定" title="已得分占目前可得最高分的比例。浅金刻线为 80% 目标。">
+<div class="score-fill" aria-hidden="true"><span id="score-sweep" class="score-sweep"></span></div>
+<span class="score-target" aria-hidden="true"></span>
+</div>
 </div>
 <div class="chart-frame">
 <div id="chart-judgment" class="judgment">
@@ -1404,6 +1477,7 @@ const hitValues = {'Extraction Max':100, Flawless:97, Perfect:93, Great:80, Good
 const scoreFormat = new Intl.NumberFormat('en-US');
 let sampleIndex = 0, water = 0, input = 0, history = [], pointer = null, frame = 0, starting = false;
 let checkedHits = 0, hitPoints = 0, hitCounts = {};
+let shownScoreChecks = -1;
 let combo = 0, maxCombo = 0, lastVerdict = '';
 let animatedBeat = 0;
 let pendingComboEffect;
@@ -1421,6 +1495,7 @@ function syncHitToggle(id, enabled) {
 }
 syncHitToggle('hit-toggle', hitSound);
 syncHitToggle('effects-toggle', hitVisuals);
+$('score-gauge').dataset.motion = String(hitVisuals);
 const hitSamples = new Map();
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const hitEffects = {
@@ -1482,8 +1557,11 @@ const comboEffects = [
   }
 ];
 const highestComboEffect = comboEffects.at(-1);
-const fullComboPoints = Array.from({length:checksPerSong}, (_, i) => hitValues['Extraction Max'] * comboMultiplier(i + 1))
-  .reduce((sum, points) => sum + points, 0);
+const maximumPointsThrough = [0];
+for (let count = 1; count <= checksPerSong; count++) {
+  maximumPointsThrough.push(maximumPointsThrough[count - 1] + hitValues['Extraction Max'] * comboMultiplier(count));
+}
+const fullComboPoints = maximumPointsThrough[checksPerSong];
 const hitForVerdict = {'Extraction Max':'exact', Flawless:'precise', Perfect:'entry'};
 // The backing tracks have different levels. Keep the adjustment small enough to preserve the cue hierarchy.
 const songHitDb = {steps:1, drops:-2, steady:-1, longPour:1, basic:2, threePour:0};
@@ -1598,7 +1676,9 @@ function stopHitVoice() {
   hitVoice = undefined;
 }
 function clearHitAnimations() {
-  for (const id of ['live-judge', 'combo', 'hit-flash', 'combo-flash']) $(id).getAnimations().forEach(animation => animation.cancel());
+  for (const id of ['live-judge', 'combo', 'hit-flash', 'combo-flash', 'score-sweep']) {
+    $(id).getAnimations().forEach(animation => animation.cancel());
+  }
 }
 function pulseHit(effect) {
   if (hitVisuals && !reduceMotion.matches) {
@@ -1688,6 +1768,36 @@ function comboMultiplier(streak) {
 }
 function overallScore() {
   return Math.round(maximumScore * hitPoints / fullComboPoints);
+}
+function drawScoreGauge(settledBeat) {
+  const gauge = $('score-gauge');
+  let reachedTarget = false;
+  if (shownScoreChecks !== checkedHits) {
+    const percent = checkedHits ? 100 * hitPoints / maximumPointsThrough[checkedHits] : 0;
+    const rounded = Math.round(percent);
+    const value = checkedHits ? rounded + '%' : '—';
+    const zone = !checkedHits ? '' : percent >= 92 ? 'high' : percent >= 80 ? 'target' : percent >= 60 ? 'steady' : 'build';
+    const wasBelowTarget = gauge.dataset.zone === 'steady' || gauge.dataset.zone === 'build';
+    reachedTarget = wasBelowTarget && percent >= 80;
+    shownScoreChecks = checkedHits;
+    gauge.dataset.zone = zone;
+    gauge.style.setProperty('--score-fill', percent + '%');
+    $('score-rate').textContent = value;
+    $('score').textContent = scoreFormat.format(overallScore());
+    const meter = $('score-meter');
+    meter.setAttribute('aria-valuenow', String(rounded));
+    meter.setAttribute('aria-valuetext', checkedHits ? value : '尚未判定');
+  }
+  if (!checkedHits || !hitVisuals || reduceMotion.matches) return;
+  const accent = reachedTarget || Boolean(pendingComboEffect);
+  if (!accent && (!settledBeat || lastVerdict === 'Miss')) return;
+  const sweep = $('score-sweep');
+  sweep.getAnimations().forEach(animation => animation.cancel());
+  sweep.animate([
+    {transform:'translateX(-100%)', opacity:0},
+    {opacity:accent ? 1 : .55, offset:.33},
+    {transform:'translateX(100%)', opacity:0}
+  ], {duration:accent ? 560 : 370, easing:'ease-out'});
 }
 function settleHits(time) {
   const start = chartData.beats_per_bar * beat;
@@ -2139,6 +2249,7 @@ function draw() {
   const currentBeat = Math.floor(t / beat);
   const settledBeat = currentBeat > animatedBeat;
   animatedBeat = currentBeat;
+  drawScoreGauge(settledBeat);
   const hit = hitForVerdict[verdict];
   if (pendingComboEffect) {
     const effect = pendingComboEffect;
@@ -2159,7 +2270,6 @@ function draw() {
   $('instant').dataset.match = $('feedback').dataset.match = String(match);
   if (!scaleMode) canvas.setAttribute('aria-valuenow', String(input));
   $('actual').textContent = readingAvailable ? input.toFixed(scaleMode && !mobile ? 2 : 1) : '—';
-  $('score').textContent = checkedHits ? scoreFormat.format(overallScore()) : '—';
   $('scale-panel').dataset.ready = String(scaleMode && readingAvailable);
   $('portrait-connect').textContent = !scaleMode ? '连接秤' : readingAvailable ? '● 已连接' : scaleDevice ? '重新连接' : '连接秤';
   $('portrait-connect').disabled = scaleConnecting || (scaleMode && readingAvailable);
@@ -2194,6 +2304,7 @@ function reset() {
   pendingComboEffect = undefined;
   stopHitVoice();
   clearHitAnimations();
+  drawScoreGauge(false);
   combo = 0; maxCombo = 0; lastVerdict = '';
   setInput(scaleMode && dataReady() ? scalePacket.flow : 0);
   $('result').hidden = true; $('playfield').hidden = false; $('coffee').style.height = '0%';
@@ -2240,6 +2351,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) music
 $('effects-toggle').addEventListener('click', () => {
   hitVisuals = !hitVisuals;
   syncHitToggle('effects-toggle', hitVisuals);
+  $('score-gauge').dataset.motion = String(hitVisuals);
   try { localStorage.setItem('pour-hit-visuals', hitVisuals ? 'on' : 'off'); } catch {}
   if (!hitVisuals) clearHitAnimations();
 });
