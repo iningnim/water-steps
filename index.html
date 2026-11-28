@@ -1477,10 +1477,10 @@ function clockText(seconds) {
 const step = .05;
 let hasPlayed = false, triedSimulation = false;
 const demoTarget = 4;
-const checksPerSong = 200;
+const comboCheckInterval = .1125; // The original interval on 初流.
 const maximumScore = 1_000_000;
 const hitValues = {'Extraction Max':100, Flawless:97, Perfect:93, Great:80, Good:60, Miss:0};
-// Two Good-only fills and a full drain fit within the 200 judgments of any song.
+// Two Good-only fills and a full drain fit within the 200 judgments on 初流.
 const gaugeCapacity = 10_000;
 const gaugeGains = {'Extraction Max':195, Flawless:185, Perfect:175, Great:160, Good:150};
 const scoreMeter = $('score-meter');
@@ -1568,8 +1568,7 @@ const comboEffects = [
   }
 ];
 const highestComboEffect = comboEffects.at(-1);
-const fullComboPoints = Array.from({length:checksPerSong}, (_, i) => hitValues['Extraction Max'] * comboMultiplier(i + 1))
-  .reduce((sum, points) => sum + points, 0);
+let trackJudgments = getTrackJudgments(chartData);
 const hitForVerdict = {'Extraction Max':'exact', Flawless:'precise', Perfect:'entry'};
 // The backing tracks have different levels. Keep the adjustment small enough to preserve the cue hierarchy.
 const songHitDb = {steps:1, drops:-2, steady:-1, longPour:1, basic:2, threePour:0};
@@ -1775,8 +1774,19 @@ function judge(error, segment) {
 function comboMultiplier(streak) {
   return comboEffects.findLast(effect => streak >= effect.count)?.multiplier ?? (streak ? 1 : 0);
 }
+function getTrackJudgments(chart) {
+  const beatSeconds = 60 / chart.bpm;
+  const start = chart.beats_per_bar * beatSeconds;
+  const end = chart.duration_beats * beatSeconds;
+  const count = Math.floor((end - start) / comboCheckInterval + 1e-9);
+  let maxPoints = 0;
+  for (let hit = 1; hit <= count; hit++) {
+    maxPoints += hitValues['Extraction Max'] * comboMultiplier(hit);
+  }
+  return {start, count, maxPoints};
+}
 function overallScore() {
-  return Math.round(maximumScore * hitPoints / fullComboPoints);
+  return Math.round(maximumScore * hitPoints / trackJudgments.maxPoints);
 }
 function drawScoreGauge(settledBeat) {
   const full = gaugeCharge === gaugeCapacity;
@@ -1814,12 +1824,11 @@ function updateGaugeCharge(verdict) {
   gaugeCharge = Math.min(gaugeCapacity, gaugeCharge + gaugeGains[verdict] + streakBonus);
 }
 function settleHits(time) {
-  const start = chartData.beats_per_bar * beat;
-  const interval = (duration - start) / checksPerSong;
-  const available = Math.min(checksPerSong, Math.floor((time - start) / interval + 1e-9));
+  const {start, count} = trackJudgments;
+  const available = Math.min(count, Math.floor((time - start) / comboCheckInterval + 1e-9));
   while (checkedHits < available) {
-    const windowStart = start + checkedHits * interval;
-    const windowEnd = start + (checkedHits + 1) * interval;
+    const windowStart = start + checkedHits * comboCheckInterval;
+    const windowEnd = start + (checkedHits + 1) * comboCheckInterval;
     const from = Math.ceil(windowStart / step - .5 - 1e-9);
     const until = Math.min(sampleIndex, Math.ceil(windowEnd / step - .5 - 1e-9));
     let error = 0;
@@ -1881,7 +1890,7 @@ function showCup() {
   $('cup-score').textContent = scoreFormat.format(score);
   const hits = checkedHits - (hitCounts.Miss ?? 0);
   const grades = Object.keys(hitValues).map(grade => grade + ' ' + (hitCounts[grade] ?? 0));
-  $('cup-breakdown').textContent = '命中 ' + hits + ' / ' + checksPerSong + ' · ' + grades.join(' · ');
+  $('cup-breakdown').textContent = '命中 ' + hits + ' / ' + trackJudgments.count + ' · ' + grades.join(' · ');
   $('cup-water').textContent = (scaleMode ? '本轮估算注水量 ' : '本轮模拟水量 ') + water.toFixed(1) + ' g · 目标 ' + targetWater.toFixed(1) + ' g';
   $('cup-combo').textContent = maxCombo;
   const {match, deviation} = curveMetrics(history);
@@ -2416,6 +2425,7 @@ function selectTrack(key) {
   chartData = track.chart;
   beat = 60/chartData.bpm;
   duration = chartData.duration_beats*beat;
+  trackJudgments = getTrackJudgments(chartData);
   preparationPad = track.leadIn ?? 0;
   firstPourAt = firstPourTime(chartData);
   reset();
