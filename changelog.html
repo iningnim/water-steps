@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>水阶 · 版本记录</title>
+<title>倒水之王 · 版本记录</title>
 <style>
 :root{color-scheme:light;background:#f6ebdc;color:#3c2820;font:16px/1.65 system-ui,sans-serif}
 main{width:min(43rem,100% - 2rem);margin:clamp(2rem,7vw,5rem) auto}
@@ -18,9 +18,10 @@ li:target{background:#ead7c5}
 </style>
 </head>
 <body><main>
-<a href="./">返回《水阶》</a>
+<a href="./">返回《倒水之王》</a>
 <h1>版本记录</h1>
 <ol reversed>
+<li id="v1.17" data-source-commit="07e1b62c0f392063f0e7572abf3f472fb96b22b3"><strong><span class="version">v1.17</span> 更名《倒水之王》与新版选歌</strong> <a href="https://github.com/iningnim/water-steps/commit/947d77a515a5dbdaa4b1b7f88d8a4c0f7c56c09f" aria-label="v1.17 的 GitHub 发布提交 947d77a"><code>947d77a</code></a><p>加入水花主视觉和高对比流速面板。顶部新增醒目的「选歌」入口，显示当前歌曲、时长与难度，曲目列表会标记当前歌曲。</p></li>
 <li id="v1.16" data-source-commit="2809dfca9b8cf4ed302cb4fa04514de641777209"><strong><span class="version">v1.16</span> 六首歌统一 Combo 判定间隔</strong> <a href="https://github.com/iningnim/water-steps/commit/d10c22fb93291079e43518611485422cf9768cd7" aria-label="v1.16 的 GitHub 发布提交 d10c22f"><code>d10c22f</code></a><p>沿用《初流》每 112.5 毫秒一次的判定。长曲随时长增加判定次数，结算按本曲的判定数计分，满分仍为 100 万。</p></li>
 <li id="v1.15" data-source-commit="f43071568ee31ca498483c5714582ad6f236b49e"><strong><span class="version">v1.15</span> 全曲一条实时表现条</strong> <a href="https://github.com/iningnim/water-steps/commit/3c3380deb948d1b817d7a7bb3d7946f71dddb254" aria-label="v1.15 的 GitHub 发布提交 3c3380d"><code>3c3380d</code></a><p>命中时按准确度累积，连击加速。连续 Miss 会逐步扣到 0%，稳住后可以重新蓄满。每首歌的判定数量都留出两次蓄满的机会，结算分单独计算。</p></li>
 <li id="v1.14" data-source-commit="e16d2698e5c54f8c36a6417a79a0b80d2fd9a97b"><strong><span class="version">v1.14</span> 表现条分两段蓄力</strong> <a href="https://github.com/iningnim/water-steps/commit/8ad509d4db416b8df18152c6377add42e05e900b" aria-label="v1.14 的 GitHub 发布提交 8ad509d"><code>8ad509d</code></a><p>根据当前命中和持续连击独立累积。第一段亮满后继续蓄第二段，一首歌可两次到达 100%。</p></li>
