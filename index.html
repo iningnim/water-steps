@@ -77,6 +77,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--mint); outline-
 }
 .scale-panel p { margin: 0; }
 .board {
+  position: relative;
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 1rem;
@@ -111,21 +112,18 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--mint); outline-
 .judgment [data-value="Great"] { color: #d7d0ff; }
 .judgment [data-value="Good"] { color: var(--coral); }
 .judgment [data-value="Miss"] { color: #ff9faa; }
-.chart-frame { position: relative; }
 canvas { display: block; width: 100%; }
 #chart { height: clamp(280px, 44vh, 430px); touch-action: none; cursor: ns-resize; }
 #chart:focus-visible { outline: 2px solid var(--mint); outline-offset: -3px; }
-.chart-impact {
-  position: absolute; left: var(--impact-x); top: var(--impact-y);
-  width: 26px; height: 26px; border: 1px solid var(--impact-color);
-  border-radius: 50%; pointer-events: none; opacity: 0;
+.hit-flash {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, currentColor 18%, currentColor 82%, transparent);
+  box-shadow: 0 0 14px currentColor;
+  pointer-events: none;
+  opacity: 0;
 }
-.chart-impact::before, .chart-impact::after {
-  content: ""; position: absolute; inset: -7px;
-  background: linear-gradient(var(--impact-color),var(--impact-color)) center top / 1px 6px no-repeat,
-              linear-gradient(var(--impact-color),var(--impact-color)) center bottom / 1px 6px no-repeat;
-}
-.chart-impact::after { transform: rotate(90deg); }
 .chart-footer {
   display: flex; align-items: center; min-height: 2.25rem;
   margin: 0 .8rem; border-top: 1px solid var(--line);
@@ -327,6 +325,7 @@ footer { display: flex; gap: 1rem; flex-wrap: wrap; margin-top: 1.1rem; padding-
 <div id="scale-panel" class="scale-panel" hidden><button id="scale-connect">连接秤</button><button id="scale-all">显示全部设备</button><button id="scale-simulation" type="button">切回模拟</button><p id="scale-status" role="status">等待连接</p><a id="scale-new-tab" href="./" target="_blank" rel="noopener" hidden>在独立标签页打开</a></div>
 <div id="playfield">
 <section class="board" aria-label="横向流速谱">
+<span id="hit-flash" class="hit-flash" aria-hidden="true"></span>
 <div class="stats">
 <div class="flow-stat"><span id="actual-label">当前流速</span><strong id="actual">0.0</strong></div>
 <div class="flow-stat"><span>目标流速</span><strong id="target">0.0</strong><small>g/s</small></div>
@@ -337,7 +336,7 @@ footer { display: flex; gap: 1rem; flex-wrap: wrap; margin-top: 1.1rem; padding-
 <div class="live-readout"><strong id="live-judge">—</strong><small id="feedback"></small></div>
 <div class="combo-readout"><strong id="combo">0</strong><span class="combo-label">COMBO</span><small id="combo-boost"></small></div>
 </div>
-<div class="chart-frame"><canvas id="chart" tabindex="0" role="slider" aria-label="模拟流速（g/s）" aria-valuemin="0" aria-valuemax="9" aria-valuenow="0" aria-describedby="sim-hint"></canvas><span id="chart-impact" class="chart-impact" aria-hidden="true"></span></div>
+<div><canvas id="chart" tabindex="0" role="slider" aria-label="模拟流速（g/s）" aria-valuemin="0" aria-valuemax="9" aria-valuenow="0" aria-describedby="sim-hint"></canvas></div>
 <div class="chart-footer">
 <p id="mobile-cue" class="mobile-cue"></p>
 </div>
@@ -1336,7 +1335,7 @@ let sampleIndex = 0, total = 0, water = 0, input = 0, history = [], pointer = nu
 let nextBeat = chartData.beats_per_bar;
 let combo = 0, maxCombo = 0, lastVerdict = '', comboPoints = 0, possibleComboPoints = 0;
 let animatedBeat = nextBeat;
-let hitAudio, hitGain, hitSound = true, lastSoundAt = -Infinity;
+let hitAudio, hitGain, hitVoice, hitSound = true;
 let hitSequence = 0, holdKey, locked = false, inRangeSince, outsideSince;
 try { hitSound = localStorage.getItem('pour-hit-sound') !== 'off'; } catch {}
 function syncHitToggle() {
@@ -1346,6 +1345,16 @@ function syncHitToggle() {
 syncHitToggle();
 const hitSamples = new Map();
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+const hitEffects = {
+  steady: {duration:.055, rmsDb:-24, peak:.34, rimHz:1020, body:0, accent:0,  color:'#a0ffe4', flash:115, width:.25, zoom:1},
+  entry:  {duration:.108, rmsDb:-17, peak:.58, rimHz:930,  body:1, accent:0,  color:'#a0ffe4', flash:270, width:.48, zoom:1.17},
+  precise:{duration:.13, rmsDb:-14.5, peak:.67, rimHz:1040, body:1, accent:.3, color:'#f3d3ff', flash:320, width:.66, zoom:1.22},
+  exact:  {duration:.162, rmsDb:-12, peak:.75, rimHz:1180, body:1, accent:.6, color:'#fff0ac', flash:395, width:.84, zoom:1.28},
+  combo:  {duration:.22, rmsDb:-11, peak:.78, rimHz:890,  body:1, accent:1,  color:'#ffd48e', flash:470, width:1,   zoom:1.34}
+};
+// The backing tracks have different levels. Keep the adjustment small enough to preserve the cue hierarchy.
+const songHitDb = {steps:1, drops:-2, steady:-1, longPour:1, basic:2, threePour:0};
+const decibelGain = db => 10 ** (db / 20);
 
 function unlockHitAudio() {
   if (!hitSound) return;
@@ -1356,80 +1365,108 @@ function unlockHitAudio() {
       hitAudio = new Audio({latencyHint:'interactive'});
       hitGain = hitAudio.createGain();
       hitGain.connect(hitAudio.destination);
-      for (const strength of [1, 2, 3]) hitSample(strength);
+      for (const kind of Object.keys(hitEffects)) hitSample(kind);
     }
     hitGain.gain.value = 1;
     if (hitAudio.state === 'suspended') return hitAudio.resume().catch(() => {});
   } catch { /* The chart and visual feedback remain available. */ }
 }
-function hitSample(strength) {
-  if (hitSamples.has(strength)) return hitSamples.get(strength);
+function hitSample(kind) {
+  if (hitSamples.has(kind)) return hitSamples.get(kind);
+  const {duration, rmsDb, peak, rimHz, body, accent} = hitEffects[kind];
   const rate = hitAudio.sampleRate;
-  const duration = [.0, .045, .085, .145][strength];
   const buffer = hitAudio.createBuffer(1, Math.ceil(rate * duration), rate);
   const data = buffer.getChannelData(0);
-  const peak = [0, .20, .65, .82][strength];
-  let phase = 0, seed = 251, previousNoise = 0, maxLevel = 0;
+  const attackSamples = Math.round(rate * .04);
+  const accentDelay = kind === 'combo' ? .057 : .014;
+  const accentPitch = kind === 'combo' ? 720 : 1420;
+  let phase = 0, seed = 251, previousNoise = 0, maxLevel = 0, attackEnergy = 0;
   for (let i = 0; i < data.length; i++) {
     const t = i / rate;
     seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
     const noise = seed / 2147483648 - 1;
-    phase += 2 * Math.PI * (155 + 156 * Math.exp(-t * 110)) / rate;
-    const rim = (.50 * Math.sin(2 * Math.PI * 950 * t) +
-      .29 * Math.sin(2 * Math.PI * 1760 * t)) * Math.exp(-t * 165) +
-      .34 * (noise - previousNoise) * Math.exp(-t * 335);
-    const drum = strength >= 2
-      ? (.65 * Math.sin(phase) + .27 * Math.sin(phase * 2)) * Math.exp(-t * 54)
-      : 0;
-    const echoTime = Math.max(0, t - .029);
-    const clap = strength === 3
-      ? (.25 * Math.sin(2 * Math.PI * 1350 * echoTime) + .16 * (noise - previousNoise)) *
-        Math.min(1, echoTime / .001) * Math.exp(-echoTime * 115)
-      : 0;
-    data[i] = (rim + drum + clap) * Math.min(1, t / .00065, (duration - t) / .008);
+    const crackle = noise - previousNoise;
+    phase += 2 * Math.PI * (218 + 138 * Math.exp(-t * 95)) / rate;
+    const rim = (.52 * Math.sin(2 * Math.PI * rimHz * t) +
+      .15 * Math.sin(2 * Math.PI * rimHz * 1.6 * t)) * Math.exp(-t * 114) +
+      .20 * crackle * Math.exp(-t * 240);
+    const drum = body * (.72 * Math.sin(phase) + .22 * Math.sin(phase * 2)) * Math.exp(-t * 43);
+    const accentTime = Math.max(0, t - accentDelay);
+    const flourish = accent * Math.min(1, accentTime / .002) * (
+      .58 * Math.sin(2 * Math.PI * accentPitch * accentTime) * Math.exp(-accentTime * 50) +
+      .22 * Math.sin(2 * Math.PI * 1920 * accentTime) * Math.exp(-accentTime * 73) +
+      .18 * crackle * Math.exp(-accentTime * 158)
+    );
+    // Round off transient peaks before setting the perceived attack level.
+    const stroke = Math.tanh(1.6 * (rim + drum + flourish));
+    data[i] = stroke * Math.min(1, t / .0011, (duration - t) / .009);
+    if (i < attackSamples) attackEnergy += data[i] ** 2;
     maxLevel = Math.max(maxLevel, Math.abs(data[i]));
     previousNoise = noise;
   }
-  for (let i = 0; i < data.length; i++) data[i] *= peak / maxLevel;
-  hitSamples.set(strength,buffer);
+  const gain = Math.min(decibelGain(rmsDb) / Math.sqrt(attackEnergy / attackSamples), peak / maxLevel);
+  for (let i = 0; i < data.length; i++) data[i] *= gain;
+  hitSamples.set(kind, buffer);
   return buffer;
 }
-function playHit(strength) {
+function playHit(kind) {
   if (!hitSound || hitAudio?.state !== 'running') return;
   const now = hitAudio.currentTime;
-  if (now - lastSoundAt < (strength === 1 ? .20 : .085)) return;
-  lastSoundAt = now;
+  const effect = hitEffects[kind];
+  if (hitVoice && now - hitVoice.startedAt < .10 && effect.rmsDb <= hitVoice.rmsDb) return;
+  if (hitVoice) {
+    // A stronger cue can interrupt a steady tick without waiting for its tail.
+    hitVoice.gain.gain.setValueAtTime(hitVoice.gain.gain.value, now);
+    hitVoice.gain.gain.linearRampToValueAtTime(0, now + .008);
+    hitVoice.source.stop(now + .008);
+  }
+  const gain = hitAudio.createGain();
+  const level = Math.min(decibelGain(songHitDb[selectedTrack] ?? 0), .82 / effect.peak);
+  gain.gain.setValueAtTime(level, now);
+  gain.connect(hitGain);
   const source = hitAudio.createBufferSource();
-  source.buffer = hitSample(strength);
-  source.connect(hitGain);
+  source.buffer = hitSample(kind);
+  source.connect(gain);
+  source.onended = () => {
+    gain.disconnect();
+    if (hitVoice?.source === source) hitVoice = undefined;
+  };
+  hitVoice = {source, gain, startedAt:now, rmsDb:effect.rmsDb};
   source.start();
 }
-function pulseHit(strength, readout = $('live-judge')) {
-  if (strength >= 2 && !reduceMotion.matches) {
-    const color = strength === 3 ? '#ffe1a5' : '#a0ffe4';
-    const impact = $('chart-impact');
-    impact.style.setProperty('--impact-color', color);
-    impact.getAnimations().forEach(animation => animation.cancel());
-    impact.animate([
-      {opacity:1,transform:'translate(-50%,-50%) scale(.75)'},
-      {opacity:0,transform:'translate(-50%,-50%) scale(1.65)'}
-    ], {duration:strength === 3 ? 390 : 265,easing:'ease-out'});
-    readout.getAnimations().forEach(animation => animation.cancel());
-    readout.animate([
-      {transform:'scale(1.28)',color:'#fff',textShadow:'0 0 12px '+color},
-      {transform:'scale(.98)',color,textShadow:'0 0 7px '+color,offset:.36},
-      {transform:'scale(1)',textShadow:'none'}
-    ], {duration:strength === 3 ? 340 : 250,easing:'ease-out'});
+function pulseHit(kind) {
+  if (!reduceMotion.matches) {
+    const {color, flash, width, zoom} = hitEffects[kind];
+    const light = $('hit-flash');
+    const animations = light.getAnimations();
+    if (kind !== 'steady' || animations.length === 0) {
+      animations.forEach(animation => animation.cancel());
+      light.style.color = color;
+      light.animate([
+        {opacity:kind === 'steady' ? .36 : 1, transform:'scaleX(' + width * .46 + ')'},
+        {opacity:kind === 'steady' ? .24 : .78, transform:'scaleX(' + width + ')', offset:.23},
+        {opacity:0, transform:'scaleX(' + width + ')'}
+      ], {duration:flash, easing:'ease-out'});
+    }
+    if (kind !== 'steady') {
+      const readout = $(kind === 'combo' ? 'combo' : 'live-judge');
+      readout.getAnimations().forEach(animation => animation.cancel());
+      readout.animate([
+        {transform:'translateY(-2px) scale(' + zoom + ')', color:'#fff', textShadow:'0 0 15px '+color},
+        {transform:'scale(.98)', color, textShadow:'0 0 7px '+color, offset:.42},
+        {transform:'scale(1)', textShadow:'none'}
+      ], {duration:flash, easing:'ease-out'});
+    }
   }
   const sequence = ++hitSequence;
   if (hitAudio?.state === 'suspended' && hitSound) {
     const expires = performance.now() + 90;
     const waiting = unlockHitAudio();
     waiting?.then(() => {
-      if (sequence === hitSequence && performance.now() <= expires) playHit(strength);
+      if (sequence === hitSequence && performance.now() <= expires) playHit(kind);
     });
   } else {
-    playHit(strength);
+    playHit(kind);
   }
 }
 
@@ -1909,16 +1946,15 @@ function draw() {
   const settledBeat = animatedBeat !== nextBeat;
   if (settledBeat) animatedBeat = nextBeat;
   const milestone = settledBeat && (combo === 4 || combo === 8 || (combo > 0 && combo % 16 === 0));
-  if (milestone || enteredTarget) {
-    const impact = $('chart-impact');
-    impact.style.setProperty('--impact-x', now + 'px');
-    impact.style.setProperty('--impact-y', y(Math.max(0, Math.min(9, readingAvailable ? input : target))) + 'px');
-    if (milestone) pulseHit(3, $('combo'));
-    else pulseHit(verdict === 'Exact Flow' ? 3 : 2);
+  if (milestone) {
+    pulseHit('combo');
+  } else if (enteredTarget) {
+    const hit = verdict === 'Exact Flow' ? 'exact' : verdict === 'Precise Flow' ? 'precise' : 'entry';
+    pulseHit(hit);
   } else if (active && hold && settledBeat && nextBeat % 2 === 0 &&
              ['Exact Flow','Precise Flow','Perfect'].includes(verdict) &&
              ['Exact Flow','Precise Flow','Perfect'].includes(lastVerdict)) {
-    pulseHit(1);
+    pulseHit('steady');
   }
   $('target').textContent = target.toFixed(1);
   const liveAccuracy = accuracy(input, target);
@@ -1961,7 +1997,7 @@ function reset() {
   animatedBeat = nextBeat;
   acquireFlow(null, 0, 0);
   hitSequence++;
-  for (const id of ['live-judge','combo','chart-impact']) $(id).getAnimations().forEach(animation => animation.cancel());
+  for (const id of ['live-judge', 'combo', 'hit-flash']) $(id).getAnimations().forEach(animation => animation.cancel());
   combo = 0; maxCombo = 0; lastVerdict = ''; comboPoints = 0; possibleComboPoints = 0;
   setInput(scaleMode && dataReady() ? scalePacket.flow : 0);
   $('result').hidden = true; $('playfield').hidden = false; $('coffee').style.height = '0%';
@@ -2012,11 +2048,12 @@ $('hit-toggle').addEventListener('click', () => {
   const sequence = ++hitSequence;
   if (!hitSound) {
     if (hitGain) hitGain.gain.value = 0;
+    if (hitVoice) hitVoice.source.stop();
+    hitVoice = undefined;
     return;
   }
-  lastSoundAt = -Infinity;
   Promise.resolve(unlockHitAudio()).then(() => {
-    if (sequence === hitSequence) playHit(2);
+    if (sequence === hitSequence) playHit('entry');
   });
 });
 $('device-guide').addEventListener('click', () => openDeviceGuide());
