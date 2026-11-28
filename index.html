@@ -123,14 +123,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--mint); outline-
   font-size: 1.03rem;
   color: #a6d9ff;
 }
-#score-rate-second { color: #dfa6ff; }
 #score-rate[data-full="true"] { color: #ffe37f; }
-#score-rate-second[data-full="true"] { color: #ffb8dc; }
-.score-meter-row {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: .35rem;
-}
 .score-meter {
   --meter-color: #9ad7ff;
   --meter-full-color: #ffe37f;
@@ -140,9 +133,8 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--mint); outline-
   height: 1.25rem;
   border: 1px solid #dec6f295;
   border-radius: .28rem;
-  background: linear-gradient(90deg, #634976 0 calc(100% - 2px), #292039 0) left / 10% 100% repeat-x;
+  background: linear-gradient(90deg, #634976 0 calc(100% - 2px), #292039 0) left / 5% 100% repeat-x;
 }
-.score-meter-second { --meter-color: #dfa6ff; --meter-full-color: #ffb8dc; }
 .score-meter[data-full="true"] {
   --meter-color: var(--meter-full-color);
   border-color: var(--meter-full-color);
@@ -152,7 +144,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--mint); outline-
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(90deg, transparent calc(100% - 2px), #110e1ead 0) left / 10% 100% repeat-x;
+  background: linear-gradient(90deg, transparent calc(100% - 2px), #110e1ead 0) left / 5% 100% repeat-x;
 }
 .score-fill {
   position: absolute;
@@ -465,14 +457,9 @@ footer { display: flex; gap: 1rem; flex-wrap: wrap; margin-top: 1.1rem; padding-
 <div class="secondary-stat"><span>即时准确度</span><strong id="instant">—</strong></div>
 </div>
 <div id="score-gauge" class="score-gauge">
-<div class="score-gauge-labels"><b>表现条</b><span>第一段<strong id="score-rate">0%</strong></span><span>第二段<strong id="score-rate-second">0%</strong></span></div>
-<div class="score-meter-row">
-<div id="score-meter" class="score-meter" role="meter" aria-label="第一段表现" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+<div class="score-gauge-labels"><b>表现条</b><strong id="score-rate">0%</strong></div>
+<div id="score-meter" class="score-meter" role="meter" aria-label="本局表现" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
 <div class="score-fill" aria-hidden="true"><span id="score-sweep" class="score-sweep"></span></div>
-</div>
-<div id="score-meter-second" class="score-meter score-meter-second" role="meter" aria-label="第二段表现" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-<div class="score-fill" aria-hidden="true"><span id="score-sweep-second" class="score-sweep"></span></div>
-</div>
 </div>
 </div>
 <div class="chart-frame">
@@ -1493,15 +1480,15 @@ const demoTarget = 4;
 const checksPerSong = 200;
 const maximumScore = 1_000_000;
 const hitValues = {'Extraction Max':100, Flawless:97, Perfect:93, Great:80, Good:60, Miss:0};
+// Two Good-only fills and a full drain fit within the 200 judgments of any song.
 const gaugeCapacity = 10_000;
-const gaugeGains = {'Extraction Max':130, Flawless:124, Perfect:117, Great:109, Good:100};
-const missGaugePenalty = 35;
-const scoreMeters = [$('score-meter'), $('score-meter-second')];
-const scoreRates = [$('score-rate'), $('score-rate-second')];
+const gaugeGains = {'Extraction Max':195, Flawless:185, Perfect:175, Great:160, Good:150};
+const scoreMeter = $('score-meter');
+const scoreRate = $('score-rate');
 const scoreFormat = new Intl.NumberFormat('en-US');
 let sampleIndex = 0, water = 0, input = 0, history = [], pointer = null, frame = 0, starting = false;
-let checkedHits = 0, hitPoints = 0, gaugeCharge = 0, hitCounts = {};
-let shownScoreChecks = -1;
+let checkedHits = 0, hitPoints = 0, hitCounts = {};
+let gaugeCharge = 0, shownGaugeCharge = -1, missStreak = 0;
 let combo = 0, maxCombo = 0, lastVerdict = '';
 let animatedBeat = 0;
 let pendingComboEffect;
@@ -1697,7 +1684,7 @@ function stopHitVoice() {
   hitVoice = undefined;
 }
 function clearHitAnimations() {
-  for (const id of ['live-judge', 'combo', 'hit-flash', 'combo-flash', 'score-sweep', 'score-sweep-second']) {
+  for (const id of ['live-judge', 'combo', 'hit-flash', 'combo-flash', 'score-sweep']) {
     $(id).getAnimations().forEach(animation => animation.cancel());
   }
 }
@@ -1792,27 +1779,22 @@ function overallScore() {
   return Math.round(maximumScore * hitPoints / fullComboPoints);
 }
 function drawScoreGauge(settledBeat) {
-  let filledMeter;
-  if (shownScoreChecks !== checkedHits) {
-    shownScoreChecks = checkedHits;
-    for (const [index, meter] of scoreMeters.entries()) {
-      const charge = Math.max(0, Math.min(gaugeCapacity, gaugeCharge - index * gaugeCapacity));
-      const percent = 100 * charge / gaugeCapacity;
-      const full = charge === gaugeCapacity;
-      if (full && meter.dataset.full !== 'true') filledMeter = meter;
-      meter.dataset.full = String(full);
-      meter.style.setProperty('--score-fill', percent + '%');
-      const percentage = Math.floor(percent);
-      scoreRates[index].textContent = percentage + '%';
-      scoreRates[index].dataset.full = String(full);
-      meter.setAttribute('aria-valuenow', String(percentage));
-    }
+  const full = gaugeCharge === gaugeCapacity;
+  const justFilled = full && shownGaugeCharge !== gaugeCapacity;
+  if (shownGaugeCharge !== gaugeCharge) {
+    shownGaugeCharge = gaugeCharge;
+    const percent = 100 * gaugeCharge / gaugeCapacity;
+    const displayedPercent = Math.floor(percent);
+    scoreRate.textContent = displayedPercent + '%';
+    scoreRate.dataset.full = String(full);
+    scoreMeter.dataset.full = String(full);
+    scoreMeter.style.setProperty('--score-fill', percent + '%');
+    scoreMeter.setAttribute('aria-valuenow', String(displayedPercent));
   }
   if (!checkedHits || !hitVisuals || reduceMotion.matches) return;
-  const accent = Boolean(filledMeter || pendingComboEffect);
+  const accent = justFilled || Boolean(pendingComboEffect);
   if (!accent && (!settledBeat || lastVerdict === 'Miss')) return;
-  const activeMeter = gaugeCharge > gaugeCapacity ? scoreMeters[1] : scoreMeters[0];
-  const sweep = (filledMeter ?? activeMeter).querySelector('.score-sweep');
+  const sweep = $('score-sweep');
   sweep.getAnimations().forEach(animation => animation.cancel());
   sweep.animate([
     {transform:'translateX(-100%)', opacity:0},
@@ -1822,12 +1804,14 @@ function drawScoreGauge(settledBeat) {
 }
 function updateGaugeCharge(verdict) {
   if (verdict === 'Miss') {
-    const floor = gaugeCharge >= gaugeCapacity ? gaugeCapacity : 0;
-    gaugeCharge = Math.max(floor, gaugeCharge - missGaugePenalty);
+    missStreak++;
+    const penalty = Math.min(250, 80 + (missStreak - 1) * 30);
+    gaugeCharge = Math.max(0, gaugeCharge - penalty);
     return;
   }
+  missStreak = 0;
   const streakBonus = combo >= 16 ? 10 : 0;
-  gaugeCharge = Math.min(gaugeCapacity * scoreMeters.length, gaugeCharge + gaugeGains[verdict] + streakBonus);
+  gaugeCharge = Math.min(gaugeCapacity, gaugeCharge + gaugeGains[verdict] + streakBonus);
 }
 function settleHits(time) {
   const start = chartData.beats_per_bar * beat;
@@ -2334,7 +2318,8 @@ function tick() {
 function reset() {
   music.pause(); music.currentTime = 0;
   sampleIndex = 0; water = 0; history = [];
-  checkedHits = 0; hitPoints = 0; gaugeCharge = 0; hitCounts = {};
+  checkedHits = 0; hitPoints = 0; hitCounts = {};
+  gaugeCharge = 0; missStreak = 0;
   animatedBeat = 0;
   acquireFlow(null, 0, 0);
   hitSequence++;
