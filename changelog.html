@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>水阶 · 版本记录</title>
+<style>
+:root{color-scheme:light;background:#f6ebdc;color:#3c2820;font:16px/1.65 system-ui,sans-serif}
+main{width:min(43rem,100% - 2rem);margin:clamp(2rem,7vw,5rem) auto}
+h1{font:700 clamp(2.2rem,7vw,3.6rem)/1.2 serif;color:#582d20;margin:.5rem 0}
+a{color:#7d3628;text-underline-offset:.18em}
+ol{padding:0;list-style:none}
+li{border-top:1px solid #c49b83;padding:.85rem 0}
+li p{margin:.15rem 0 0;color:#6c4738}
+code{color:#7b5647}
+</style>
+</head>
+<body><main>
+<a href="./">返回《水阶》</a>
+<h1>版本记录</h1>
+<ol reversed>
+<li><strong>《长汐》和《流线》用水量调至 300 g 内</strong><p>《长汐》目标 299.0 g，每档稳流至少 10 秒。《流线》目标 298.8 g。两首曲目的配乐与谱面同步调速。</p></li>
+<li><strong>《三段》恢复原配乐</strong><p>恢复《三段》的电钢琴、贝斯和轻鼓配乐。</p></li>
+<li><strong>《三段》复古电子配乐</strong><p>重新制作合成器主旋律、电子低音和鼓机伴奏，第三段保持节奏直到收水。六处起停水提示对齐 104 BPM 谱面。</p></li>
+<li><strong>《初流》更新配乐</strong><p>清亮的电吉他从开头带出主旋律，配上贝斯和轻快的鼓点。起水、停水和再次起水的提示对齐谱面。</p></li>
+<li><strong>选曲说明标清倒法</strong><p>每首曲目显示目标流速顺序、每档保持时间，以及什么时候连续倒、什么时候停水再起。</p></li>
+<li><strong>《初流》成为默认入门曲</strong><p>打开网页即可从 25 秒的《初流》开始练习。选歌按入门、基础、进阶和挑战排列，《水阶》和《滴间》归为最高档挑战。</p></li>
+<li><strong>《初流》25 秒入门版</strong><p>重新制作配乐，谱面依次练 0→4→0→5 g/s。两段各 12.5 秒，中间回零后再起水。</p></li>
+<li><strong>选歌显示时长和难度</strong><p>六首练习曲都标注总时长与入门、进阶或挑战难度。</p></li>
+<li><strong>《三段》起停水与新配乐</strong><p>将《一注》改为三段起停水练习，依次为 0→3、0→4、0→5 g/s。每段约 18.5 秒，其中稳流约 16.7 秒。重新制作完整的电钢琴、贝斯和轻鼓配乐，并将起水、收水提示放在谱面的转档拍点。</p></li>
+<li><strong>单段短练《一注》</strong><p>全曲约 18 秒，练一次 0→3→0 g/s，3 g/s 稳流约 16 秒。尼龙吉他主奏和钢琴伴奏沿用《初流》所列的授权采样。</p></li>
+<li><strong>基础起停水《初流》</strong><p>按 0→3、0→4、0→5 g/s 分成三个 20 秒段，共 60 秒。每段含回零、起水、稳流与收水，稳流约 18 秒。原创钢琴与尼龙吉他配乐的三个乐段与谱面同步。</p><p>演奏使用 <a href="https://github.com/sfzinstruments/SalamanderGrandPiano/tree/3382bf9496bba2486f5ab0de55a264d1dfc38404">Alexander Holm 的 Salamander Grand Piano V3</a> 和 <a href="https://github.com/nbrosowsky/tonejs-instruments">Nicholaus Brosowsky 的 tonejs-instruments</a> 尼龙吉他采样，按 <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a> 授权移调、剪辑并混音。</p></li>
+<li><strong>长稳流《长汐》与新结算</strong><p>按 3、4、5、4、3、4、5 g/s 练习，每档稳流至少 10.7 秒。结算新增咖啡等级主画面、曲线图例和再来一次入口。</p></li>
+<li><strong>夜场演奏界面</strong><p>当前流速在左，目标流速在右。歌名打开选歌，薄荷色谱线与香槟金拍点统一在演奏区。</p></li>
+<li><strong>深色街机界面</strong><p>放大目标与实测流速，实时判定和 Combo 保持单排。谱面下方新增转档倒计时与歌曲进度条。</p></li>
+<li><strong>重做击打音和命中反馈</strong><p>进档、稳流和 Combo 里程碑使用不同力度的打击音。新增明确的击打音开关，命中亮边避开注水曲线。</p></li>
+<li><strong>合并实时判定与连击反馈</strong><p>谱面上方只保留一排判定与 Combo，命中动画直接显示在对应读数上。</p></li>
+<li><strong>谱面模拟与命中反馈</strong><p>直接点谱面设定模拟流速，移除底部档位与滑杆。命中和 Combo 里程碑使用更清晰的打击音与谱面上沿动效。</p></li>
+<li><strong>移除《慢潮》</strong><p>选歌列表现有《水阶》《滴间》和《流线》。</p></li>
+<li><strong>稳流练习曲《流线》</strong><p>新增波萨诺瓦练习曲，按 2、3、4、5、6、7、8、7、6、5、4、3、2 g/s 连续升降，每档两小节。</p></li>
+<li><strong>《滴间》轻爵士完整版</strong><p>以 A 小样为音色参考制作约 97 秒的练习配乐。起水与收水的轻打击提示沿用现有谱面的时间点。</p></li>
+<li><strong>《滴间》三种配乐小样</strong><p>用 ACE-Step 本地生成轻爵士、原声流行和低调电子，每段约 24 秒。<a href="ace-listening.html">打开试听</a></p></li>
+<li><strong>《滴间》独奏钢琴试听</strong><p>把旋律与和弦重写在同一份钢琴谱，逐段限制和声尾音，并分开提供起水提示版。</p></li>
+<li><strong>重写《滴间》试听</strong> <code>dea044a</code><p>重写旋律、和声走向与吉他节奏，并保留有、无提示两版。</p></li>
+<li><strong>《滴间》编曲试听</strong> <code>72e2c5c</code><p>新增 20 秒独立试听，含纯配乐和起水提示两个版本，沿用下文所列授权采样。</p></li>
+<li><strong>起水练习曲《滴间》</strong> <code>80bfc05</code><p>新增独立歌曲，按 0203040506070605040302 练习起水、稳流与停水。沿用下文所列授权采样。</p></li>
+<li><strong>《慢潮》立体声三角钢琴</strong> <code>7bba7a6</code><p>主旋律换成立体声多力度采样，保留更长的衰减，吉他伴奏降低。谱面与时间点保持一致。</p><p>钢琴采样 <a href="https://github.com/sfzinstruments/SalamanderGrandPiano/tree/3382bf9496bba2486f5ab0de55a264d1dfc38404">Salamander Grand Piano V3</a>，作者 Alexander Holm，<a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>。使用部分音高和力度层，作重采样、移调及混音。尼龙吉他仍使用下文的 tonejs-instruments 采样。</p></li>
+<li><strong>《慢潮》每档两小节</strong> <code>1e9a6ca</code><p>16 个流速档位统一为两小节，加入对应的钢琴应答段，保留逐级转档顺序。</p></li>
+<li><strong>《慢潮》延长起始档</strong> <code>38a7053</code><p>开场 2 g/s 档扩为两小节，音轨和谱面同步增加一小节。</p></li>
+<li><strong>《慢潮》钢琴与吉他版</strong> <code>6f2bcd6</code><p>重编配乐，流速按 2345676543234567 依次转档。</p><p>钢琴与尼龙吉他采样取自 v5.11 采样库，原始来源为 <a href="https://github.com/nbrosowsky/tonejs-instruments">Nicholaus Brosowsky / tonejs-instruments</a>（<a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>）。本曲对样本移调、剪辑与混音。</p></li>
+<li><strong>第二首练习曲《慢潮》</strong> <code>1a941b0</code><p>启用选歌。加入 84 BPM 的高低流速练习，旋律与稳倒段更长。</p></li>
+<li><strong>直接进入练习</strong> <code>66bb9fd</code><p>移除开场封面，打开即进入流速谱面，可直接连接秤或开始模拟。</p></li>
+<li><strong>手机竖屏看板</strong> <code>294df7d</code><p>竖屏顶部放置连接秤和开始、停止、重来，判定与 Combo 留在谱面顶部，右侧预览约 6.5 秒。</p></li>
+<li><strong>BOOKOO 蓝牙连接排查</strong> <code>9079c84</code><p>可扫描全部设备，显示出错阶段，兼容厂商协议中未定值的重量单位字段。</p></li>
+<li><strong>BOOKOO Mini 真机练习</strong> <code>a23bf80</code><p>加入 Web Bluetooth 秤端流速、实时重量和断流暂停，保留模拟入口。</p></li>
+<li><strong>唱片封面与街机演奏</strong> <code>46c4849</code><p>加入独立选歌封面，重排演奏界面，结算增加整曲流速对照。</p></li>
+<li><strong>暖色界面与版本记录</strong> <code>2174009</code><p>改用奶油色、陶土色和深咖啡色，页面底部新增版本记录入口。</p></li>
+<li><strong>重击与曲线结算</strong> <code>e1ce2cc</code><p>增强命中冲击，加入曲线吻合度与偏移率。</p></li>
+<li><strong>即时重击</strong> <code>16f3377</code><p>进入目标范围播放短重击，小节末拍和 Combo 里程碑给重音。</p></li>
+<li><strong>简化命中反馈</strong> <code>80432a0</code><p>移除四格，集中显示命中信息于「现在」线上方。</p></li>
+<li><strong>命中音与四格反馈</strong> <code>3ec6506</code><p>加入命中音、精准连击四格和 Combo 里程碑效果。</p></li>
+<li><strong>Combo 加权</strong> <code>25f5c9f</code><p>流速准确度占 40%，Combo 占 60%，新增加成提示和准确度条。</p></li>
+<li><strong>英文判定</strong> <code>31d474d</code><p>判定标签统一为英语。</p></li>
+<li><strong>六档判定</strong> <code>3a084cc</code><p>Perfect 上新增第二个精准档并放宽 Miss。</p></li>
+<li><strong>完全命中</strong> <code>fb3ca82</code><p>新增完全命中并放宽 Perfect。</p></li>
+<li><strong>实时判定与连击</strong> <code>6ed0993</code><p>实时显示判定，逐拍结算 Combo。</p></li>
+<li><strong>十级咖啡结算</strong> <code>badd461</code><p>曲终按分数定杯级，并用液面显示模拟水量。</p></li>
+<li><strong>可点流速档位</strong> <code>a6b3676</code><p>加入固定目标试分、即时评分和可点击流速档位。</p></li>
+<li><strong>《水阶》首次上线</strong> <code>1ed2f87</code><p>推出 60 秒曲目、横向谱面与模拟注水。</p></li>
+</ol>
+</main></body></html>

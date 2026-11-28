@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>滴间 · 三种配乐试听</title>
+<style>
+:root{color-scheme:light;background:#eee3cb;color:#1b1a32;font:16px/1.55 system-ui,sans-serif}
+body{margin:0}main{width:min(42rem,100% - 2rem);margin:clamp(2rem,8vw,5rem) auto}
+h1{font:700 clamp(2.5rem,8vw,4.4rem)/1.12 serif;margin:.65rem 0}
+h2{font-size:1.2rem;margin:0}p{margin:.4rem 0;color:#51445a}
+article{padding:1rem;border:1px solid #827daf;border-left:4px solid #2344d8;background:#faf1dd;margin:1rem 0}
+audio{width:100%;display:block;margin-top:.55rem}a{color:#1c359d;text-underline-offset:.2em}
+</style>
+</head>
+<body>
+<main>
+<a href="./">返回《水阶》</a>
+<h1>《滴间》配乐试听</h1>
+<p>三段各约 24 秒。听旋律、伴奏和律动，选一段最想继续听的。</p>
+<article><h2>A · 轻爵士</h2><audio controls preload="none" src="audio/ace-jazz.mp3" aria-label="轻爵士试听"></audio></article>
+<article><h2>B · 原声流行</h2><audio controls preload="none" src="audio/ace-acoustic.mp3" aria-label="原声流行试听"></audio></article>
+<article><h2>C · 低调电子</h2><audio controls preload="none" src="audio/ace-electronic.mp3" aria-label="低调电子试听"></audio></article>
+</main>
+<script>
+const tracks = [...document.querySelectorAll('audio')];
+for (const track of tracks) track.addEventListener('play', () => {
+  for (const other of tracks) if (other !== track) other.pause();
+});
+</script>
+</body>
+</html>

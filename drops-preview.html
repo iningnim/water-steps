@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>滴间 · 编曲试听</title>
+<style>
+:root{color-scheme:light;background:#eee3cb;color:#1b1a32;font:16px/1.55 system-ui,sans-serif}
+body{margin:0}main{width:min(36rem,100% - 2rem);margin:clamp(2rem,8vw,6rem) auto}
+h1{font:700 clamp(2.6rem,9vw,5rem)/1.1 serif;margin:.55rem 0 1rem}
+h2{margin:0;font-size:1.25rem}p{margin:.4rem 0;color:#51445a}
+article{padding:1.1rem;border:1px solid #827daf;border-left:4px solid #2344d8;background:#faf1dd;margin:1rem 0}
+audio{width:100%;display:block;margin-top:.8rem}
+a{color:#1c359d;text-underline-offset:.2em}
+</style>
+<main>
+<a href="./">返回练习</a>
+<h1>滴间</h1>
+<p>独奏钢琴 · 20 秒 · 84 BPM</p>
+<article><h2>纯配乐</h2><p>右手旋律、低音和和弦合在同一份钢琴谱，曲尾由 C7 收回 F。</p><audio controls preload="metadata" src="audio/drops-preview.mp3" aria-label="滴间纯配乐"></audio></article>
+<article><h2>带起水提示</h2><p>同一段配乐，在约 2.5 秒和 11 秒各加一声拨弦，预告下一次起水。</p><audio controls preload="metadata" src="audio/drops-preview-cues.mp3" aria-label="滴间带起水提示"></audio></article>
+<p><a href="changelog.html">版本记录与采样署名</a></p>
+</main>
+<script>
+const tracks = [...document.querySelectorAll('audio')];
+for (const track of tracks) track.addEventListener('play', () => {
+  for (const other of tracks) if (other !== track) other.pause();
+});
+</script>
+</html>
