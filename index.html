@@ -274,6 +274,9 @@ footer { display: flex; gap: 1rem; flex-wrap: wrap; margin-top: 1.1rem; padding-
 .device-guide dt { margin-top: .7rem; font-weight: 700; }
 .device-guide dd { margin: .22rem 0 0; color: var(--muted); }
 .device-guide p { margin: .75rem 0; color: var(--muted); }
+.device-guide ol { margin: .22rem 0 .35rem; padding-inline-start: 1.4rem; }
+.device-guide li + li { margin-top: .22rem; }
+.device-guide-url { overflow-wrap: anywhere; }
 .device-guide form button { width: 100%; }
 #device-guide-notice { color: var(--gold); }
 .song-picker form { display: grid; gap: .5rem; }
@@ -382,19 +385,27 @@ footer { display: flex; gap: 1rem; flex-wrap: wrap; margin-top: 1.1rem; padding-
 <dialog id="device-guide-dialog" class="device-guide" aria-labelledby="device-guide-title" aria-describedby="device-guide-notice">
 <h2 id="device-guide-title" tabindex="-1" autofocus>设备与连接</h2>
 <p id="device-guide-notice" hidden></p>
+<p class="device-guide-url">水阶网址 <a href="https://iningnim.github.io/water-steps/">https://iningnim.github.io/water-steps/</a></p>
 <dl>
+  <dt>iPhone</dt>
+  <dd>
+    <ol>
+      <li><a href="https://apps.apple.com/cn/app/bluefy-web-ble-browser/id1492822055" target="_blank" rel="noopener">在 App Store 下载 Bluefy</a>。</li>
+      <li>复制上面的水阶网址，粘贴到 Bluefy 的地址栏并打开。</li>
+      <li>点「连接秤」，出现权限提示时允许使用蓝牙。</li>
+    </ol>
+    Bluefy 连实秤待验证。Safari 可直接玩模拟。
+  </dd>
+  <dt>Android（安卓）</dt>
+  <dd>用 Chrome 打开上面的水阶网址，再点「连接秤」。在微信里收到链接时，复制到 Chrome 的地址栏打开。</dd>
   <dt>蓝牙秤</dt>
   <dd>已适配 BOOKOO Themis Mini。Themis Ultra 待实测，Acaia 和泰摩尚未接入。</dd>
-  <dt>Android</dt>
-  <dd>用最新版 Chrome 打开水阶，开启蓝牙，点「连接秤」。请从微信等应用内浏览器切到 Chrome。</dd>
-  <dt>iPhone</dt>
-  <dd>Safari 和 Chrome 可以玩模拟，无法直接连接秤。可以试用 Bluefy，允许它使用蓝牙，再把水阶网址复制到 Bluefy 打开。水阶与 Bluefy 的实秤连接待验证。 <a href="https://apps.apple.com/cn/app/bluefy-web-ble-browser/id1492822055" target="_blank" rel="noopener">App Store 下载 Bluefy</a></dd>
   <dt>电脑</dt>
   <dd>带蓝牙的 Windows 或 Mac，可用 Chrome 或 Edge 打开水阶连接。</dd>
 </dl>
-<p>先打开秤。如果秤连着 BOOKOO App 或其他设备，先断开。列表里找不到秤时，可点「显示全部设备」。看到重量后，在秤上去皮再开始。</p>
+<p>连接前先打开蓝牙和秤。如果秤连着 BOOKOO App 或其他设备，先断开。列表里找不到秤时，可点「显示全部设备」。看到重量后，在秤上去皮再开始。</p>
 <p>没有秤也能玩。点或拖动谱面模拟流速。连接失败后可点「切回模拟」。</p>
-<form method="dialog"><button type="submit" autofocus>返回练习</button></form>
+<form method="dialog"><button type="submit">返回练习</button></form>
 </dialog>
 <dialog id="song-picker" class="song-picker" aria-labelledby="song-picker-title">
 <form method="dialog">
