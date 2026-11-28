@@ -163,20 +163,20 @@ canvas { display: block; width: 100%; }
   opacity: 0;
   transform-origin: right center;
 }
-.combo-flash[data-combo="4"] {
+.combo-flash[data-combo="8"] {
   background: radial-gradient(ellipse at 83% 50%, currentColor, transparent 70%) right center / 43% 100% no-repeat;
 }
-.combo-flash[data-combo="8"] {
+.combo-flash[data-combo="16"] {
   background: linear-gradient(90deg, transparent, currentColor) right top / 58% 3px no-repeat,
               linear-gradient(90deg, transparent, currentColor) right bottom / 58% 3px no-repeat;
 }
-.combo-flash[data-combo="16"] {
+.combo-flash[data-combo="32"] {
   background: repeating-radial-gradient(ellipse at right center, transparent 0% 13%, currentColor 14%, transparent 15% 18%) right center / 76% 140% no-repeat;
 }
-.combo-flash[data-combo="32"] {
+.combo-flash[data-combo="56"] {
   background: linear-gradient(109deg, transparent 25%, currentColor 50%, transparent 75%);
 }
-.combo-flash[data-combo="48"] {
+.combo-flash[data-combo="80"] {
   background: linear-gradient(90deg, #ffe37f, currentColor 68%, #fff2e3) center top / 100% 4px no-repeat,
               linear-gradient(90deg, #ffe37f, currentColor 68%, #fff2e3) center bottom / 100% 4px no-repeat,
               radial-gradient(ellipse at 82% 48%, currentColor, transparent 67%);
@@ -227,7 +227,7 @@ canvas { display: block; width: 100%; }
 .score-value { display: flex; align-items: baseline; gap: .27rem; white-space: nowrap; }
 .score-value strong {
   color: #ffe2ae;
-  font: 900 clamp(2.8rem, 10vw, 5.8rem)/.98 var(--digits);
+  font: 900 clamp(1.45rem, 7vw, 4.6rem)/.98 var(--digits);
   font-variant-numeric: tabular-nums;
   letter-spacing: -.07em;
 }
@@ -424,7 +424,7 @@ footer { display: flex; gap: 1rem; flex-wrap: wrap; margin-top: 1.1rem; padding-
     <p id="cup-level"></p>
     <h2 id="cup-title" tabindex="-1"></h2>
     <p class="score-label">整曲总分</p>
-    <p class="score-value"><strong id="cup-score"></strong><span>/ 100</span></p>
+    <p class="score-value"><strong id="cup-score"></strong><span>分</span></p>
   </div>
   <div id="reward-cup" class="reward-cup" aria-hidden="true">
     <div class="cup-saucer"></div><div class="cup-handle"></div>
@@ -441,7 +441,7 @@ footer { display: flex; gap: 1rem; flex-wrap: wrap; margin-top: 1.1rem; padding-
   <canvas id="result-curve" aria-label="整曲目标流速和实际流速，单位 g/s"></canvas>
 </figure>
 <div class="result-actions"><button id="result-retry" class="primary" type="button">再来一次</button><button id="result-songs" type="button">选歌</button></div>
-<details class="result-detail"><summary>评分与水量明细</summary><p id="cup-breakdown"></p><p id="cup-water"></p></details>
+<details class="result-detail"><summary>评分与水量明细</summary><p id="cup-breakdown"></p><p>每次按命中等级和当前 Combo 倍率得分，满分 1,000,000。</p><p id="cup-water"></p></details>
 </section>
 </section>
 <footer><a href="changelog.html">版本记录</a><a href="ace-listening.html">《滴间》三种配乐试听</a><a id="song" download="初流.mp3">下载练习曲 MP3</a></footer>
@@ -1398,10 +1398,14 @@ function clockText(seconds) {
 const step = .05;
 let hasPlayed = false, triedSimulation = false;
 const demoTarget = 4;
-let sampleIndex = 0, total = 0, water = 0, input = 0, history = [], pointer = null, frame = 0, starting = false;
-let nextBeat = chartData.beats_per_bar;
-let combo = 0, maxCombo = 0, lastVerdict = '', comboPoints = 0, possibleComboPoints = 0;
-let animatedBeat = nextBeat;
+const checksPerSong = 200;
+const maximumScore = 1_000_000;
+const hitValues = {'Extraction Max':100, Flawless:97, Perfect:93, Great:80, Good:60, Miss:0};
+const scoreFormat = new Intl.NumberFormat('en-US');
+let sampleIndex = 0, water = 0, input = 0, history = [], pointer = null, frame = 0, starting = false;
+let checkedHits = 0, hitPoints = 0, hitCounts = {};
+let combo = 0, maxCombo = 0, lastVerdict = '';
+let animatedBeat = 0;
 let pendingComboEffect;
 let hitAudio, hitGain, hitVoice, hitSound = true;
 let hitVisuals = true;
@@ -1439,17 +1443,17 @@ const hitEffects = {
 };
 const comboEffects = [
   {
-    count:4, color:'#9cf6c3', flash:290, zoom:1.24, duration:.14, rmsDb:-14.5, peak:.59,
+    count:8, multiplier:1.25, color:'#9cf6c3', flash:290, zoom:1.24, duration:.14, rmsDb:-14.5, peak:.59,
     notes:[[0, 1010, 1]],
     frames:[{opacity:.72,transform:'scaleX(.60)'}, {opacity:0,transform:'scaleX(1)'}]
   },
   {
-    count:8, color:'#91d7ff', flash:380, zoom:1.30, duration:.19, rmsDb:-13, peak:.65,
+    count:16, multiplier:1.5, color:'#91d7ff', flash:380, zoom:1.30, duration:.19, rmsDb:-13, peak:.65,
     notes:[[0, 670, 1], [.070, 1100, .93]],
     frames:[{opacity:.87}, {opacity:.21,offset:.14}, {opacity:.87,offset:.19}, {opacity:0}]
   },
   {
-    count:16, color:'#c899ff', flash:510, zoom:1.37, duration:.25, rmsDb:-11.5, peak:.72,
+    count:32, multiplier:2, color:'#c899ff', flash:510, zoom:1.37, duration:.25, rmsDb:-11.5, peak:.72,
     notes:[[0, 620, 1], [.050, 850, .88], [.116, 1260, .98]],
     frames:[
       {opacity:.52,transform:'scale(.33,.7)'},
@@ -1458,7 +1462,7 @@ const comboEffects = [
     ]
   },
   {
-    count:32, color:'#ffc484', flash:600, zoom:1.42, duration:.31, rmsDb:-10.5, peak:.78,
+    count:56, multiplier:2.5, color:'#ffc484', flash:600, zoom:1.42, duration:.31, rmsDb:-10.5, peak:.78,
     notes:[[0, 550, 1], [.046, 690, .80], [.105, 880, .94], [.158, 1280, .97]],
     frames:[
       {opacity:.59,transform:'translateX(58%)'},
@@ -1467,7 +1471,7 @@ const comboEffects = [
     ]
   },
   {
-    count:48, color:'#ffacd6', flash:720, zoom:1.49, duration:.40, rmsDb:-9.5, peak:.82,
+    count:80, multiplier:3, color:'#ffacd6', flash:720, zoom:1.49, duration:.40, rmsDb:-9.5, peak:.82,
     notes:[[0, 460, 1], [.047, 740, .75], [.092, 1040, .81], [.197, 1330, 1.16]],
     frames:[
       {opacity:.84,transform:'scaleX(.69)'},
@@ -1478,6 +1482,8 @@ const comboEffects = [
   }
 ];
 const highestComboEffect = comboEffects.at(-1);
+const fullComboPoints = Array.from({length:checksPerSong}, (_, i) => hitValues['Extraction Max'] * comboMultiplier(i + 1))
+  .reduce((sum, points) => sum + points, 0);
 const hitForVerdict = {'Extraction Max':'exact', Flawless:'precise', Perfect:'entry'};
 // The backing tracks have different levels. Keep the adjustment small enough to preserve the cue hierarchy.
 const songHitDb = {steps:1, drops:-2, steady:-1, longPour:1, basic:2, threePour:0};
@@ -1678,35 +1684,36 @@ function judge(error, segment) {
   return labels[limits.findIndex(limit => error <= limit + 1e-9)] ?? 'Miss';
 }
 function comboMultiplier(streak) {
-  if (streak >= 16) return 3;
-  if (streak >= 8) return 2;
-  if (streak >= 4) return 1.5;
-  return streak ? 1 : 0;
-}
-function comboAccuracy() {
-  return possibleComboPoints ? 100 * comboPoints / possibleComboPoints : 0;
+  return comboEffects.findLast(effect => streak >= effect.count)?.multiplier ?? (streak ? 1 : 0);
 }
 function overallScore() {
-  if (!sampleIndex) return 0;
-  const flowScore = total / sampleIndex;
-  return possibleComboPoints ? .4 * flowScore + .6 * comboAccuracy() : flowScore;
+  return Math.round(maximumScore * hitPoints / fullComboPoints);
 }
-function settleBeats(time) {
-  while (nextBeat < chartData.duration_beats && (nextBeat+1)*beat <= time) {
-    const from = Math.ceil(nextBeat*beat/step - .5);
-    const until = Math.ceil((nextBeat+1)*beat/step - .5);
+function settleHits(time) {
+  const start = chartData.beats_per_bar * beat;
+  const interval = (duration - start) / checksPerSong;
+  const available = Math.min(checksPerSong, Math.floor((time - start) / interval + 1e-9));
+  while (checkedHits < available) {
+    const windowStart = start + checkedHits * interval;
+    const windowEnd = start + (checkedHits + 1) * interval;
+    const from = Math.ceil(windowStart / step - .5 - 1e-9);
+    const until = Math.min(sampleIndex, Math.ceil(windowEnd / step - .5 - 1e-9));
     let error = 0;
-    for (const [at, actual] of history.slice(from, until)) error += Math.abs(actual-targetAt(at));
-    lastVerdict = judge(error/(until-from), segmentAt(nextBeat+.5));
+    for (let index = from; index < until; index++) {
+      const [at, actual] = history[index];
+      error += Math.abs(actual - targetAt(at));
+    }
+    const center = (windowStart + windowEnd) / (2 * beat);
+    lastVerdict = judge(error / (until - from), segmentAt(center));
+    hitCounts[lastVerdict] = (hitCounts[lastVerdict] ?? 0) + 1;
     combo = lastVerdict === 'Miss' ? 0 : combo+1;
     const milestone = comboEffects.find(effect => effect.count === combo);
     if (milestone) pendingComboEffect = milestone;
-    else if (combo > highestComboEffect.count && combo % 16 === 0) pendingComboEffect = highestComboEffect;
+    else if (combo > highestComboEffect.count && combo % highestComboEffect.count === 0) pendingComboEffect = highestComboEffect;
     else if (!combo) pendingComboEffect = undefined;
     maxCombo = Math.max(maxCombo, combo);
-    comboPoints += comboMultiplier(combo);
-    possibleComboPoints += comboMultiplier(nextBeat - chartData.beats_per_bar + 1);
-    nextBeat++;
+    hitPoints += hitValues[lastVerdict] * comboMultiplier(combo);
+    checkedHits++;
   }
 }
 function accuracy(actual, target) {
@@ -1723,7 +1730,7 @@ function expectedWater() {
 function gradeFor(accuracyScore) {
   const score = Math.max(0, Math.min(100, Math.round(accuracyScore)));
   const index = cupGrades.findLastIndex(([minimum]) => score >= minimum);
-  return {score, level:index+1, name:cupGrades[index][1]};
+  return {level:index+1, name:cupGrades[index][1]};
 }
 function curveMetrics(samples) {
   let overlap = 0, union = 0, expected = 0, absoluteError = 0;
@@ -1741,11 +1748,14 @@ function curveMetrics(samples) {
 }
 function showCup() {
   const targetWater = expectedWater();
-  const {score, level, name} = gradeFor(overallScore());
+  const score = overallScore();
+  const {level, name} = gradeFor(100 * score / maximumScore);
   $('cup-level').textContent = '咖啡等级 ' + level + ' / 10';
   $('cup-title').textContent = name;
-  $('cup-score').textContent = score;
-  $('cup-breakdown').textContent = '流速准确度 ' + (total/sampleIndex).toFixed(1) + ' · Combo 分 ' + comboAccuracy().toFixed(1);
+  $('cup-score').textContent = scoreFormat.format(score);
+  const hits = checkedHits - (hitCounts.Miss ?? 0);
+  const grades = Object.keys(hitValues).map(grade => grade + ' ' + (hitCounts[grade] ?? 0));
+  $('cup-breakdown').textContent = '命中 ' + hits + ' / ' + checksPerSong + ' · ' + grades.join(' · ');
   $('cup-water').textContent = (scaleMode ? '本轮估算注水量 ' : '本轮模拟水量 ') + water.toFixed(1) + ' g · 目标 ' + targetWater.toFixed(1) + ' g';
   $('cup-combo').textContent = maxCombo;
   const {match, deviation} = curveMetrics(history);
@@ -1805,12 +1815,11 @@ function drawResultCurve() {
 function sampleThrough(time) {
   while ((sampleIndex + .5) * step <= Math.min(time, duration)) {
     const at = (sampleIndex + .5) * step;
-    total += accuracy(input, targetAt(at));
     water += input * step;
     history.push([at, input]);
     sampleIndex++;
   }
-  settleBeats(Math.min(time, duration));
+  settleHits(Math.min(time, duration));
 }
 const scaleService = '00000ffe-0000-1000-8000-00805f9b34fb';
 const scaleNotify = '0000ff11-0000-1000-8000-00805f9b34fb';
@@ -2127,8 +2136,9 @@ function draw() {
   const flat = !hasPlayed || (currentSegment && currentSegment.from_g_s === currentSegment.to_g_s);
   const hold = readingAvailable && flat && target >= 1.5 ? (currentSegment ?? canvas) : null;
   const enteredTarget = active && acquireFlow(hold, Math.abs(error), hasPlayed ? t : performance.now()/1000);
-  const settledBeat = animatedBeat !== nextBeat;
-  if (settledBeat) animatedBeat = nextBeat;
+  const currentBeat = Math.floor(t / beat);
+  const settledBeat = currentBeat > animatedBeat;
+  animatedBeat = currentBeat;
   const hit = hitForVerdict[verdict];
   if (pendingComboEffect) {
     const effect = pendingComboEffect;
@@ -2136,7 +2146,7 @@ function draw() {
     pulseHit(effect);
   } else if (enteredTarget) {
     pulseHit(hitEffects[hit ?? 'entry']);
-  } else if (active && hold && settledBeat && nextBeat % 2 === 0 &&
+  } else if (active && hold && settledBeat && currentBeat % 2 === 0 &&
              hit && hitForVerdict[lastVerdict]) {
     pulseHit(hitEffects.steady);
   }
@@ -2149,7 +2159,7 @@ function draw() {
   $('instant').dataset.match = $('feedback').dataset.match = String(match);
   if (!scaleMode) canvas.setAttribute('aria-valuenow', String(input));
   $('actual').textContent = readingAvailable ? input.toFixed(scaleMode && !mobile ? 2 : 1) : '—';
-  $('score').textContent = sampleIndex ? (music.ended ? gradeFor(overallScore()).score : overallScore().toFixed(1)) : '—';
+  $('score').textContent = checkedHits ? scoreFormat.format(overallScore()) : '—';
   $('scale-panel').dataset.ready = String(scaleMode && readingAvailable);
   $('portrait-connect').textContent = !scaleMode ? '连接秤' : readingAvailable ? '● 已连接' : scaleDevice ? '重新连接' : '连接秤';
   $('portrait-connect').disabled = scaleConnecting || (scaleMode && readingAvailable);
@@ -2176,15 +2186,15 @@ function tick() {
 }
 function reset() {
   music.pause(); music.currentTime = 0;
-  sampleIndex = 0; total = 0; water = 0; history = [];
-  nextBeat = chartData.beats_per_bar;
-  animatedBeat = nextBeat;
+  sampleIndex = 0; water = 0; history = [];
+  checkedHits = 0; hitPoints = 0; hitCounts = {};
+  animatedBeat = 0;
   acquireFlow(null, 0, 0);
   hitSequence++;
   pendingComboEffect = undefined;
   stopHitVoice();
   clearHitAnimations();
-  combo = 0; maxCombo = 0; lastVerdict = ''; comboPoints = 0; possibleComboPoints = 0;
+  combo = 0; maxCombo = 0; lastVerdict = '';
   setInput(scaleMode && dataReady() ? scalePacket.flow : 0);
   $('result').hidden = true; $('playfield').hidden = false; $('coffee').style.height = '0%';
   $('status').textContent = '';
