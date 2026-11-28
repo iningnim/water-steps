@@ -464,8 +464,8 @@ footer { display: flex; gap: 1rem; flex-wrap: wrap; margin-top: 1.1rem; padding-
 <div class="secondary-stat"><span>即时准确度</span><strong id="instant">—</strong></div>
 </div>
 <div id="score-gauge" class="score-gauge">
-<div class="score-gauge-labels"><b>分数条</b><span>当前表现<strong id="score-rate">—</strong></span></div>
-<div id="score-meter" class="score-meter" role="meter" aria-label="当前表现" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="尚未判定" title="已得分占目前可得最高分的比例。浅金刻线为 80% 目标。">
+<div class="score-gauge-labels"><b>分数条</b><span>得分进度<strong id="score-rate">0%</strong></span></div>
+<div id="score-meter" class="score-meter" role="meter" aria-label="整曲得分进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="0%" title="累计得分占整曲满分的比例。浅金刻线为 80% 目标。">
 <div class="score-fill" aria-hidden="true"><span id="score-sweep" class="score-sweep"></span></div>
 <span class="score-target" aria-hidden="true"></span>
 </div>
@@ -1571,11 +1571,8 @@ const comboEffects = [
   }
 ];
 const highestComboEffect = comboEffects.at(-1);
-const maximumPointsThrough = [0];
-for (let count = 1; count <= checksPerSong; count++) {
-  maximumPointsThrough.push(maximumPointsThrough[count - 1] + hitValues['Extraction Max'] * comboMultiplier(count));
-}
-const fullComboPoints = maximumPointsThrough[checksPerSong];
+const fullComboPoints = Array.from({length:checksPerSong}, (_, i) => hitValues['Extraction Max'] * comboMultiplier(i + 1))
+  .reduce((sum, points) => sum + points, 0);
 const hitForVerdict = {'Extraction Max':'exact', Flawless:'precise', Perfect:'entry'};
 // The backing tracks have different levels. Keep the adjustment small enough to preserve the cue hierarchy.
 const songHitDb = {steps:1, drops:-2, steady:-1, longPour:1, basic:2, threePour:0};
@@ -1788,9 +1785,9 @@ function drawScoreGauge(settledBeat) {
   const gauge = $('score-gauge');
   let reachedTarget = false;
   if (shownScoreChecks !== checkedHits) {
-    const percent = checkedHits ? 100 * hitPoints / maximumPointsThrough[checkedHits] : 0;
-    const rounded = Math.round(percent);
-    const value = checkedHits ? rounded + '%' : '—';
+    const percent = 100 * hitPoints / fullComboPoints;
+    const percentage = Math.floor(percent);
+    const value = percentage + '%';
     const zone = !checkedHits ? '' : percent >= 92 ? 'high' : percent >= 80 ? 'target' : percent >= 60 ? 'steady' : 'build';
     const wasBelowTarget = gauge.dataset.zone === 'steady' || gauge.dataset.zone === 'build';
     reachedTarget = wasBelowTarget && percent >= 80;
@@ -1799,8 +1796,8 @@ function drawScoreGauge(settledBeat) {
     gauge.style.setProperty('--score-fill', percent + '%');
     $('score-rate').textContent = value;
     const meter = $('score-meter');
-    meter.setAttribute('aria-valuenow', String(rounded));
-    meter.setAttribute('aria-valuetext', checkedHits ? value : '尚未判定');
+    meter.setAttribute('aria-valuenow', String(percentage));
+    meter.setAttribute('aria-valuetext', value);
   }
   if (!checkedHits || !hitVisuals || reduceMotion.matches) return;
   const accent = reachedTarget || Boolean(pendingComboEffect);
