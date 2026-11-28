@@ -128,7 +128,8 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--mint); outline-
 #live-judge { transform-origin: left center; white-space: nowrap; text-shadow: 0 0 18px #ffca6e40; }
 #feedback, #combo-boost { color: var(--muted); font-size: .72rem; }
 #feedback[data-match=true], #instant[data-match=true] { color: var(--mint); }
-#combo { font-variant-numeric: tabular-nums; transform-origin: right center; }
+.combo-readout { color: var(--combo-color, var(--gold)); }
+#combo { font-size: clamp(1.52rem,4.6vw,2.52rem); font-variant-numeric: tabular-nums; transform-origin: right center; }
 .combo-label { font: 850 .67rem/1 var(--digits); letter-spacing: .08em; }
 .judgment [data-value="Extraction Max"] { color: var(--grade-extraction); }
 .judgment [data-value="Flawless"] { color: var(--grade-flawless); }
@@ -153,6 +154,32 @@ canvas { display: block; width: 100%; }
   inset: 0;
   background: radial-gradient(ellipse at 50% 0, currentColor 5%, transparent 72%);
   opacity: .34;
+}
+.combo-flash {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0;
+  transform-origin: right center;
+}
+.combo-flash[data-combo="4"] {
+  background: radial-gradient(ellipse at 83% 50%, currentColor, transparent 70%) right center / 43% 100% no-repeat;
+}
+.combo-flash[data-combo="8"] {
+  background: linear-gradient(90deg, transparent, currentColor) right top / 58% 3px no-repeat,
+              linear-gradient(90deg, transparent, currentColor) right bottom / 58% 3px no-repeat;
+}
+.combo-flash[data-combo="16"] {
+  background: repeating-radial-gradient(ellipse at right center, transparent 0% 13%, currentColor 14%, transparent 15% 18%) right center / 76% 140% no-repeat;
+}
+.combo-flash[data-combo="32"] {
+  background: linear-gradient(109deg, transparent 25%, currentColor 50%, transparent 75%);
+}
+.combo-flash[data-combo="48"] {
+  background: linear-gradient(90deg, #ffe37f, currentColor 68%, #fff2e3) center top / 100% 4px no-repeat,
+              linear-gradient(90deg, #ffe37f, currentColor 68%, #fff2e3) center bottom / 100% 4px no-repeat,
+              radial-gradient(ellipse at 82% 48%, currentColor, transparent 67%);
 }
 .chart-footer {
   display: flex; align-items: center; min-height: 2.25rem;
@@ -368,8 +395,9 @@ footer { display: flex; gap: 1rem; flex-wrap: wrap; margin-top: 1.1rem; padding-
 <div class="chart-frame">
 <div id="chart-judgment" class="judgment">
 <span id="hit-flash" class="hit-flash" aria-hidden="true"></span>
+<span id="combo-flash" class="combo-flash" aria-hidden="true"></span>
 <div class="live-readout"><strong id="live-judge">—</strong><small id="feedback"></small></div>
-<div class="combo-readout"><strong id="combo">0</strong><span class="combo-label">COMBO</span><small id="combo-boost"></small></div>
+<div id="combo-readout" class="combo-readout"><strong id="combo">0</strong><span class="combo-label">COMBO</span><small id="combo-boost"></small></div>
 </div>
 <canvas id="chart" tabindex="0" role="slider" aria-label="模拟流速（g/s）" aria-valuemin="0" aria-valuemax="9" aria-valuenow="0" aria-describedby="sim-hint"></canvas>
 </div>
@@ -1374,6 +1402,7 @@ let sampleIndex = 0, total = 0, water = 0, input = 0, history = [], pointer = nu
 let nextBeat = chartData.beats_per_bar;
 let combo = 0, maxCombo = 0, lastVerdict = '', comboPoints = 0, possibleComboPoints = 0;
 let animatedBeat = nextBeat;
+let pendingComboEffect;
 let hitAudio, hitGain, hitVoice, hitSound = true;
 let hitVisuals = true;
 let hitSequence = 0, holdKey, locked = false, inRangeSince, outsideSince;
@@ -1406,12 +1435,49 @@ const hitEffects = {
   exact: {
     duration:.183, rmsDb:-10.5, peak:.80, rimHz:1160, body:1.22, accent:.84,
     color:'var(--grade-extraction)', flash:450, width:.95, zoom:1.36
-  },
-  combo: {
-    duration:.228, rmsDb:-9.5, peak:.82, rimHz:950, body:1.35, accent:1.12,
-    color:'#ffd48e', flash:520, width:1, zoom:1.43
   }
 };
+const comboEffects = [
+  {
+    count:4, color:'#9cf6c3', flash:290, zoom:1.24, duration:.14, rmsDb:-14.5, peak:.59,
+    notes:[[0, 1010, 1]],
+    frames:[{opacity:.72,transform:'scaleX(.60)'}, {opacity:0,transform:'scaleX(1)'}]
+  },
+  {
+    count:8, color:'#91d7ff', flash:380, zoom:1.30, duration:.19, rmsDb:-13, peak:.65,
+    notes:[[0, 670, 1], [.070, 1100, .93]],
+    frames:[{opacity:.87}, {opacity:.21,offset:.14}, {opacity:.87,offset:.19}, {opacity:0}]
+  },
+  {
+    count:16, color:'#c899ff', flash:510, zoom:1.37, duration:.25, rmsDb:-11.5, peak:.72,
+    notes:[[0, 620, 1], [.050, 850, .88], [.116, 1260, .98]],
+    frames:[
+      {opacity:.52,transform:'scale(.33,.7)'},
+      {opacity:.79,transform:'scale(.76,1)',offset:.23},
+      {opacity:0,transform:'scale(1.32,1.25)'}
+    ]
+  },
+  {
+    count:32, color:'#ffc484', flash:600, zoom:1.42, duration:.31, rmsDb:-10.5, peak:.78,
+    notes:[[0, 550, 1], [.046, 690, .80], [.105, 880, .94], [.158, 1280, .97]],
+    frames:[
+      {opacity:.59,transform:'translateX(58%)'},
+      {opacity:.62,transform:'translateX(9%)',offset:.32},
+      {opacity:0,transform:'translateX(-72%)'}
+    ]
+  },
+  {
+    count:48, color:'#ffacd6', flash:720, zoom:1.49, duration:.40, rmsDb:-9.5, peak:.82,
+    notes:[[0, 460, 1], [.047, 740, .75], [.092, 1040, .81], [.197, 1330, 1.16]],
+    frames:[
+      {opacity:.84,transform:'scaleX(.69)'},
+      {opacity:.24,transform:'scaleX(.91)',offset:.21},
+      {opacity:.80,transform:'scaleX(1)',offset:.28},
+      {opacity:0,transform:'scaleX(1)'}
+    ]
+  }
+];
+const highestComboEffect = comboEffects.at(-1);
 const hitForVerdict = {'Extraction Max':'exact', Flawless:'precise', Perfect:'entry'};
 // The backing tracks have different levels. Keep the adjustment small enough to preserve the cue hierarchy.
 const songHitDb = {steps:1, drops:-2, steady:-1, longPour:1, basic:2, threePour:0};
@@ -1426,24 +1492,39 @@ function unlockHitAudio() {
       hitAudio = new Audio({latencyHint:'interactive'});
       hitGain = hitAudio.createGain();
       hitGain.connect(hitAudio.destination);
-      for (const kind of Object.keys(hitEffects)) hitSample(kind);
+      for (const effect of [...Object.values(hitEffects), ...comboEffects]) hitSample(effect);
     }
     hitGain.gain.value = 1;
     if (hitAudio.state === 'suspended') return hitAudio.resume().catch(() => {});
   } catch { /* The chart and visual feedback remain available. */ }
 }
-function hitSample(kind) {
-  if (hitSamples.has(kind)) return hitSamples.get(kind);
-  const {duration, rmsDb, peak, rimHz, body, accent} = hitEffects[kind];
+function hitSample(effect) {
+  if (hitSamples.has(effect)) return hitSamples.get(effect);
+  const {duration, rmsDb, peak} = effect;
   const rate = hitAudio.sampleRate;
   const buffer = hitAudio.createBuffer(1, Math.ceil(rate * duration), rate);
   const data = buffer.getChannelData(0);
+  if (effect.notes) renderComboSample(data, rate, effect.notes);
+  else renderHitSample(data, rate, effect);
+
   const attackSamples = Math.round(rate * .04);
-  const doubleStrike = kind === 'combo';
-  const accentDelay = doubleStrike ? .070 : kind === 'exact' ? .022 : .014;
-  const accentPitch = doubleStrike ? 740 : kind === 'exact' ? 1650 : 1420;
-  const drumPitch = doubleStrike ? 178 : kind === 'exact' ? 194 : 218;
-  let phase = 0, seed = 251, previousNoise = 0, maxLevel = 0, attackEnergy = 0;
+  let maxLevel = 0, attackEnergy = 0;
+  for (let i = 0; i < data.length; i++) {
+    if (i < attackSamples) attackEnergy += data[i] ** 2;
+    maxLevel = Math.max(maxLevel, Math.abs(data[i]));
+  }
+  const gain = Math.min(decibelGain(rmsDb) / Math.sqrt(attackEnergy / attackSamples), peak / maxLevel);
+  for (let i = 0; i < data.length; i++) data[i] *= gain;
+  hitSamples.set(effect, buffer);
+  return buffer;
+}
+function renderHitSample(data, rate, effect) {
+  const {duration, rimHz, body, accent} = effect;
+  const exact = effect === hitEffects.exact;
+  const accentDelay = exact ? .022 : .014;
+  const accentPitch = exact ? 1650 : 1420;
+  const drumPitch = exact ? 194 : 218;
+  let phase = 0, seed = 251, previousNoise = 0;
   for (let i = 0; i < data.length; i++) {
     const t = i / rate;
     seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
@@ -1460,26 +1541,32 @@ function hitSample(kind) {
       .22 * Math.sin(2 * Math.PI * 1920 * accentTime) * Math.exp(-accentTime * 73) +
       .18 * crackle * Math.exp(-accentTime * 158)
     );
-    const secondDrum = doubleStrike
-      ? .46 * Math.sin(2 * Math.PI * 215 * accentTime) * Math.exp(-accentTime * 47)
-      : 0;
     // Round off transient peaks before setting the perceived attack level.
-    const stroke = Math.tanh(1.85 * (rim + drum + flourish + secondDrum));
+    const stroke = Math.tanh(1.85 * (rim + drum + flourish));
     data[i] = stroke * Math.min(1, t / .0011, (duration - t) / .009);
-    if (i < attackSamples) attackEnergy += data[i] ** 2;
-    maxLevel = Math.max(maxLevel, Math.abs(data[i]));
     previousNoise = noise;
   }
-  const gain = Math.min(decibelGain(rmsDb) / Math.sqrt(attackEnergy / attackSamples), peak / maxLevel);
-  for (let i = 0; i < data.length; i++) data[i] *= gain;
-  hitSamples.set(kind, buffer);
-  return buffer;
 }
-function playHit(kind) {
+function renderComboSample(data, rate, notes) {
+  for (const [offset, pitch, strength] of notes) {
+    const start = Math.round(offset * rate);
+    const end = Math.min(data.length, start + Math.round(.14 * rate));
+    for (let i = start; i < end; i++) {
+      const t = (i - start) / rate;
+      const phase = 2 * Math.PI * pitch * t;
+      const knock = (.70 * Math.sin(phase * .29) + .27 * Math.sin(phase * .51)) * Math.exp(-t * 37);
+      const ring = (.62 * Math.sin(phase) + .24 * Math.sin(phase * 1.6)) * Math.exp(-t * 60);
+      const envelope = Math.min(1, t / .0012, (end - i) / (rate * .009));
+      data[i] += strength * (knock + ring) * envelope;
+    }
+  }
+  for (let i = 0; i < data.length; i++) data[i] = Math.tanh(1.9 * data[i]);
+}
+function playHit(effect) {
   if (!hitSound || hitAudio?.state !== 'running') return;
   const now = hitAudio.currentTime;
-  const effect = hitEffects[kind];
-  if (hitVoice && now - hitVoice.startedAt < .10 && effect.rmsDb <= hitVoice.rmsDb) return;
+  if (hitVoice && !effect.count && (hitVoice.isCombo ||
+      (now - hitVoice.startedAt < .10 && effect.rmsDb <= hitVoice.rmsDb))) return;
   if (hitVoice) {
     // A stronger cue can interrupt a steady tick without waiting for its tail.
     hitVoice.gain.gain.setValueAtTime(hitVoice.gain.gain.value, now);
@@ -1491,38 +1578,48 @@ function playHit(kind) {
   gain.gain.setValueAtTime(level, now);
   gain.connect(hitGain);
   const source = hitAudio.createBufferSource();
-  source.buffer = hitSample(kind);
+  source.buffer = hitSample(effect);
   source.connect(gain);
   source.onended = () => {
     gain.disconnect();
     if (hitVoice?.source === source) hitVoice = undefined;
   };
-  hitVoice = {source, gain, startedAt:now, rmsDb:effect.rmsDb};
+  hitVoice = {source, gain, startedAt:now, rmsDb:effect.rmsDb, isCombo:Boolean(effect.count)};
   source.start();
 }
-function clearHitAnimations() {
-  for (const id of ['live-judge', 'combo', 'hit-flash']) $(id).getAnimations().forEach(animation => animation.cancel());
+function stopHitVoice() {
+  if (hitVoice) hitVoice.source.stop();
+  hitVoice = undefined;
 }
-function pulseHit(kind) {
+function clearHitAnimations() {
+  for (const id of ['live-judge', 'combo', 'hit-flash', 'combo-flash']) $(id).getAnimations().forEach(animation => animation.cancel());
+}
+function pulseHit(effect) {
   if (hitVisuals && !reduceMotion.matches) {
-    const {color, flash, width, zoom} = hitEffects[kind];
+    const {color, flash, width, zoom} = effect;
     const light = $('hit-flash');
+    const comboFlash = $('combo-flash');
     const animations = light.getAnimations();
-    if (kind !== 'steady' || animations.length === 0) {
+    const steady = effect === hitEffects.steady;
+    if (effect.count) {
+      animations.forEach(animation => animation.cancel());
+      comboFlash.getAnimations().forEach(animation => animation.cancel());
+      comboFlash.style.color = color;
+      comboFlash.dataset.combo = effect.count;
+      comboFlash.animate(effect.frames, {duration:flash});
+    } else if (comboFlash.getAnimations().length === 0 && (!steady || animations.length === 0)) {
       animations.forEach(animation => animation.cancel());
       light.style.color = color;
-      const steady = kind === 'steady';
-      const doubleStrike = kind === 'combo';
       const spread = 'scaleX(' + width + ')';
       light.animate([
         {opacity:steady ? .44 : 1, transform:'scaleX(' + width * .44 + ')'},
-        {opacity:doubleStrike ? .42 : steady ? .32 : .91, transform:spread, offset:.09},
-        {opacity:doubleStrike ? 1 : steady ? .25 : .78, transform:spread, offset:.14},
+        {opacity:steady ? .32 : .91, transform:spread, offset:.09},
+        {opacity:steady ? .25 : .78, transform:spread, offset:.14},
         {opacity:0, transform:spread}
       ], {duration:flash});
     }
-    if (kind !== 'steady') {
-      const readout = $(kind === 'combo' ? 'combo' : 'live-judge');
+    if (!steady) {
+      const readout = $(effect.count ? 'combo' : 'live-judge');
       readout.getAnimations().forEach(animation => animation.cancel());
       readout.animate([
         {transform:'translateY(-2px) scale(1.035,' + zoom + ')', textShadow:'0 0 17px currentColor'},
@@ -1536,10 +1633,10 @@ function pulseHit(kind) {
     const expires = performance.now() + 90;
     const waiting = unlockHitAudio();
     waiting?.then(() => {
-      if (sequence === hitSequence && performance.now() <= expires) playHit(kind);
+      if (sequence === hitSequence && performance.now() <= expires) playHit(effect);
     });
   } else {
-    playHit(kind);
+    playHit(effect);
   }
 }
 
@@ -1602,6 +1699,10 @@ function settleBeats(time) {
     for (const [at, actual] of history.slice(from, until)) error += Math.abs(actual-targetAt(at));
     lastVerdict = judge(error/(until-from), segmentAt(nextBeat+.5));
     combo = lastVerdict === 'Miss' ? 0 : combo+1;
+    const milestone = comboEffects.find(effect => effect.count === combo);
+    if (milestone) pendingComboEffect = milestone;
+    else if (combo > highestComboEffect.count && combo % 16 === 0) pendingComboEffect = highestComboEffect;
+    else if (!combo) pendingComboEffect = undefined;
     maxCombo = Math.max(maxCombo, combo);
     comboPoints += comboMultiplier(combo);
     possibleComboPoints += comboMultiplier(nextBeat - chartData.beats_per_bar + 1);
@@ -2015,6 +2116,12 @@ function draw() {
     cue.textContent = hasPlayed ? '保持当前流速' : '准备目标 · ' + target + ' g/s';
   }
   $('combo').textContent = combo;
+  const comboStyle = $('combo-readout').style;
+  const comboColor = comboEffects.findLast(effect => combo >= effect.count)?.color ?? '';
+  if (comboStyle.getPropertyValue('--combo-color') !== comboColor) {
+    comboStyle.setProperty('--combo-color', comboColor);
+    if (!combo) $('combo-flash').getAnimations().forEach(animation => animation.cancel());
+  }
   $('combo-boost').textContent = combo ? '×' + comboMultiplier(combo) + ' Bonus' : (lastVerdict === 'Miss' ? 'Combo Break' : '—');
   const active = !hasPlayed || (!music.paused && !music.ended && t >= chartData.beats_per_bar * beat);
   const flat = !hasPlayed || (currentSegment && currentSegment.from_g_s === currentSegment.to_g_s);
@@ -2022,15 +2129,16 @@ function draw() {
   const enteredTarget = active && acquireFlow(hold, Math.abs(error), hasPlayed ? t : performance.now()/1000);
   const settledBeat = animatedBeat !== nextBeat;
   if (settledBeat) animatedBeat = nextBeat;
-  const milestone = settledBeat && (combo === 4 || combo === 8 || (combo > 0 && combo % 16 === 0));
   const hit = hitForVerdict[verdict];
-  if (milestone) {
-    pulseHit('combo');
+  if (pendingComboEffect) {
+    const effect = pendingComboEffect;
+    pendingComboEffect = undefined;
+    pulseHit(effect);
   } else if (enteredTarget) {
-    pulseHit(hit ?? 'entry');
+    pulseHit(hitEffects[hit ?? 'entry']);
   } else if (active && hold && settledBeat && nextBeat % 2 === 0 &&
              hit && hitForVerdict[lastVerdict]) {
-    pulseHit('steady');
+    pulseHit(hitEffects.steady);
   }
   $('target').textContent = target.toFixed(1);
   const liveAccuracy = accuracy(input, target);
@@ -2073,6 +2181,8 @@ function reset() {
   animatedBeat = nextBeat;
   acquireFlow(null, 0, 0);
   hitSequence++;
+  pendingComboEffect = undefined;
+  stopHitVoice();
   clearHitAnimations();
   combo = 0; maxCombo = 0; lastVerdict = ''; comboPoints = 0; possibleComboPoints = 0;
   setInput(scaleMode && dataReady() ? scalePacket.flow : 0);
@@ -2130,12 +2240,11 @@ $('hit-toggle').addEventListener('click', () => {
   const sequence = ++hitSequence;
   if (!hitSound) {
     if (hitGain) hitGain.gain.value = 0;
-    if (hitVoice) hitVoice.source.stop();
-    hitVoice = undefined;
+    stopHitVoice();
     return;
   }
   Promise.resolve(unlockHitAudio()).then(() => {
-    if (sequence === hitSequence) playHit('entry');
+    if (sequence === hitSequence) playHit(hitEffects.entry);
   });
 });
 $('device-guide').addEventListener('click', () => openDeviceGuide());
